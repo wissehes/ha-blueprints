@@ -1,14 +1,22 @@
 blueprint:
   name: Hue Wall Switch Module (Zigbee2MQTT)
-  description: 'Action slots for the Philips Hue Wall Switch Module via Zigbee2MQTT
-    event entities. Pick the module, then the same device mode as set in Zigbee2MQTT;
-    the form then only shows the slots for that mode.
+  description: 'Run actions or cycle through scenes with the Philips Hue Wall Switch
+    Module via Zigbee2MQTT event entities. Pick the module, then the same device mode
+    as set in Zigbee2MQTT, and choose what each switch does; the form then only shows
+    the fields you need.
 
 
     **Rocker modes:** *Flip* runs on every flip (up and down send the same event).
 
     **Push-button modes:** *Short press*, *Long press* (once, at the start of a hold)
     and *Released after long press*.
+
+
+    **Cycle scenes:** a flip or short press activates the first scene when the lights
+    are off, and the next scene when pressed again within the cycle window. After
+    the last scene, or when pressed after the cycle window, the room turns off. Turning
+    off can be disabled, to always go to the next scene. The position and the window come from when each scene was last activated, also when
+    that happened from a dashboard or another automation.
 
 
     At runtime the automation checks the module''s Device mode select. If it no longer
@@ -22,7 +30,7 @@ blueprint:
   author: Wisse
   source_url: https://github.com/wissehes/ha-blueprints/blob/main/hue_wall_switch/hue_wall_switch_module.yaml
   homeassistant:
-    min_version: 2026.8.0
+    min_version: 2026.11.0
   input:
     switch_section:
       name: Wall switch module
@@ -60,26 +68,152 @@ blueprint:
         field: switch_mode
         operator: exists
       input:
+        left_function:
+          name: What should this switch do?
+          default: actions
+          selector:
+            select:
+              mode: dropdown
+              options:
+              - label: Run actions
+                value: actions
+              - label: Cycle scenes
+                value: cycle
+        left_scenes:
+          name: Scenes to cycle through
+          description: The first one is used to turn the lights on. Drag to change
+            the order. Don't include an off scene here, unless you disable turning
+            off below.
+          default: []
+          visible:
+            field: left_function
+            value: cycle
+          selector:
+            entity:
+              multiple: true
+              reorder: true
+              filter:
+              - domain: scene
+        left_turn_off:
+          name: Turn off with this switch
+          description: Turns the room off after the last scene, or when pressed after
+            the cycle window. When disabled, every press activates the next scene
+            and the last one is followed by the first.
+          default: true
+          visible:
+            field: left_function
+            value: cycle
+          selector:
+            boolean: {}
+        left_cycle_window:
+          name: Cycle window
+          description: How long after the last scene change a press still moves to
+            the next scene. After this, a press turns the room off.
+          default: 5
+          visible:
+          - field: left_function
+            value: cycle
+          - field: left_turn_off
+            operator: not_eq
+            value: false
+          selector:
+            number:
+              min: 0.5
+              max: 60
+              step: 0.5
+              unit_of_measurement: min
+              mode: box
+        left_lights:
+          name: Lights (optional)
+          description: The room counts as on when at least one of these is on. Leave
+            empty to use the lights in the scenes above. Pick them yourself for scenes
+            that don't list their lights, such as those from a Hue Bridge, or to leave
+            out lights that stay on when the room is off.
+          default: []
+          visible:
+            field: left_function
+            value: cycle
+          selector:
+            entity:
+              multiple: true
+              filter:
+              - domain: light
+        left_off_mode:
+          name: How to turn off
+          default: lights
+          visible:
+          - field: left_function
+            value: cycle
+          - field: left_turn_off
+            operator: not_eq
+            value: false
+          selector:
+            select:
+              mode: dropdown
+              options:
+              - label: Turn off the lights
+                value: lights
+              - label: Activate a scene
+                value: scene
+              - label: Run my own actions
+                value: action
+        left_off_scene:
+          name: Off scene
+          description: If empty or unavailable, the lights are turned off instead.
+          default: ''
+          visible:
+          - field: left_function
+            value: cycle
+          - field: left_turn_off
+            operator: not_eq
+            value: false
+          - field: left_off_mode
+            value: scene
+          selector:
+            entity:
+              filter:
+              - domain: scene
+        left_off_action:
+          name: Off actions
+          description: These replace turning off the lights, so include that here
+            if you want it.
+          default: []
+          visible:
+          - field: left_function
+            value: cycle
+          - field: left_turn_off
+            operator: not_eq
+            value: false
+          - field: left_off_mode
+            value: action
+          selector:
+            action: {}
         left_flip:
           name: Flip
           default: []
           visible:
-            field: switch_mode
+          - field: switch_mode
             operator: in
             value:
             - single_rocker
             - dual_rocker
+          - field: left_function
+            operator: not_eq
+            value: cycle
           selector:
             action: {}
         left_short:
           name: Short press
           default: []
           visible:
-            field: switch_mode
+          - field: switch_mode
             operator: in
             value:
             - single_push_button
             - dual_push_button
+          - field: left_function
+            operator: not_eq
+            value: cycle
           selector:
             action: {}
         left_long:
@@ -115,20 +249,146 @@ blueprint:
         - dual_rocker
         - dual_push_button
       input:
+        right_function:
+          name: What should this switch do?
+          default: actions
+          selector:
+            select:
+              mode: dropdown
+              options:
+              - label: Run actions
+                value: actions
+              - label: Cycle scenes
+                value: cycle
+        right_scenes:
+          name: Scenes to cycle through
+          description: The first one is used to turn the lights on. Drag to change
+            the order. Don't include an off scene here, unless you disable turning
+            off below.
+          default: []
+          visible:
+            field: right_function
+            value: cycle
+          selector:
+            entity:
+              multiple: true
+              reorder: true
+              filter:
+              - domain: scene
+        right_turn_off:
+          name: Turn off with this switch
+          description: Turns the room off after the last scene, or when pressed after
+            the cycle window. When disabled, every press activates the next scene
+            and the last one is followed by the first.
+          default: true
+          visible:
+            field: right_function
+            value: cycle
+          selector:
+            boolean: {}
+        right_cycle_window:
+          name: Cycle window
+          description: How long after the last scene change a press still moves to
+            the next scene. After this, a press turns the room off.
+          default: 5
+          visible:
+          - field: right_function
+            value: cycle
+          - field: right_turn_off
+            operator: not_eq
+            value: false
+          selector:
+            number:
+              min: 0.5
+              max: 60
+              step: 0.5
+              unit_of_measurement: min
+              mode: box
+        right_lights:
+          name: Lights (optional)
+          description: The room counts as on when at least one of these is on. Leave
+            empty to use the lights in the scenes above. Pick them yourself for scenes
+            that don't list their lights, such as those from a Hue Bridge, or to leave
+            out lights that stay on when the room is off.
+          default: []
+          visible:
+            field: right_function
+            value: cycle
+          selector:
+            entity:
+              multiple: true
+              filter:
+              - domain: light
+        right_off_mode:
+          name: How to turn off
+          default: lights
+          visible:
+          - field: right_function
+            value: cycle
+          - field: right_turn_off
+            operator: not_eq
+            value: false
+          selector:
+            select:
+              mode: dropdown
+              options:
+              - label: Turn off the lights
+                value: lights
+              - label: Activate a scene
+                value: scene
+              - label: Run my own actions
+                value: action
+        right_off_scene:
+          name: Off scene
+          description: If empty or unavailable, the lights are turned off instead.
+          default: ''
+          visible:
+          - field: right_function
+            value: cycle
+          - field: right_turn_off
+            operator: not_eq
+            value: false
+          - field: right_off_mode
+            value: scene
+          selector:
+            entity:
+              filter:
+              - domain: scene
+        right_off_action:
+          name: Off actions
+          description: These replace turning off the lights, so include that here
+            if you want it.
+          default: []
+          visible:
+          - field: right_function
+            value: cycle
+          - field: right_turn_off
+            operator: not_eq
+            value: false
+          - field: right_off_mode
+            value: action
+          selector:
+            action: {}
         right_flip:
           name: Flip
           default: []
           visible:
-            field: switch_mode
+          - field: switch_mode
             value: dual_rocker
+          - field: right_function
+            operator: not_eq
+            value: cycle
           selector:
             action: {}
         right_short:
           name: Short press
           default: []
           visible:
-            field: switch_mode
+          - field: switch_mode
             value: dual_push_button
+          - field: right_function
+            operator: not_eq
+            value: cycle
           selector:
             action: {}
         right_long:
@@ -190,6 +450,10 @@ variables:
   is_push: '{{ configured_mode in [''single_push_button'', ''dual_push_button''] }}'
   slot: "{{ 'left' if configured_mode in ['single_rocker', 'single_push_button']\n
     \  else (trigger.to_state.attributes.button | default('')) }}"
+  left_function: !input left_function
+  right_function: !input right_function
+  cycles_scenes: '{{ {''left'': left_function, ''right'': right_function}.get(slot)
+    == ''cycle'' }}'
   first_hold: '{{ (trigger.from_state.attributes.event_type | default('''')) != ''hold''
     }}'
 conditions:
@@ -207,6 +471,116 @@ actions:
   - stop: Device mode in Zigbee2MQTT differs from the mode set in this automation
     error: true
 - choose:
+  - alias: Cycle scenes
+    conditions:
+    - condition: trigger
+      id:
+      - press
+      - press_release
+    - condition: template
+      value_template: '{{ cycles_scenes and trigger.id == (''press'' if is_rocker else
+        ''press_release'') }}'
+    sequence:
+    # Kept as a step, not top-level variables: those render before a queued run
+    # waits its turn, so quick presses would see outdated scene states.
+    - alias: Work out the lights and the next scene (empty means off)
+      variables:
+        left_cycle:
+          scenes: !input left_scenes
+          window: !input left_cycle_window
+          lights: !input left_lights
+          turn_off: !input left_turn_off
+          off_mode: !input left_off_mode
+          off_scene: !input left_off_scene
+        right_cycle:
+          scenes: !input right_scenes
+          window: !input right_cycle_window
+          lights: !input right_lights
+          turn_off: !input right_turn_off
+          off_mode: !input right_off_mode
+          off_scene: !input right_off_scene
+        cycle: '{{ left_cycle if slot == ''left'' else right_cycle }}'
+        all_scenes: '{{ cycle.scenes }}'
+        turn_off: '{{ cycle.turn_off }}'
+        off_mode: '{{ cycle.off_mode }}'
+        scenes: >-
+          {% set ns = namespace(usable=[]) %}
+          {% for s in all_scenes if states[s] is not none and not is_state(s, 'unavailable') %}
+            {% set ns.usable = ns.usable + [s] %}
+          {% endfor %}
+          {{ ns.usable }}
+        off_scene: >-
+          {{ cycle.off_scene if turn_off and off_mode == 'scene' and cycle.off_scene
+             and states[cycle.off_scene] is not none
+             and not is_state(cycle.off_scene, 'unavailable') else '' }}
+        lights: >-
+          {% set ns = namespace(found=cycle.lights) %}
+          {% if not ns.found %}
+            {% for s in all_scenes %}
+              {% set ns.found = ns.found + (state_attr(s, 'entity_id') or []) | select('match', 'light\\.') | list %}
+            {% endfor %}
+          {% endif %}
+          {{ ns.found | unique | list }}
+        next_scene: >-
+          {% set ns = namespace(last='', at=none) %}
+          {% for s in all_scenes + ([off_scene] if off_scene else []) %}
+            {% set t = states(s) | as_datetime(none) %}
+            {% if t is not none and (ns.at is none or t > ns.at) %}
+              {% set ns.last = s %}
+              {% set ns.at = t %}
+            {% endif %}
+          {% endfor %}
+          {% set lights_on = expand(lights) | selectattr('state', 'eq', 'on') | list | count > 0 %}
+          {% if lights and not lights_on %}
+            {{ scenes | first | default('') }}
+          {% elif turn_off and (ns.at is none or now() - ns.at > timedelta(minutes=cycle.window)) %}
+          {% elif ns.last not in all_scenes %}
+            {{ scenes | first | default('') }}
+          {% else %}
+            {{ all_scenes[all_scenes.index(ns.last) + 1:] | select('in', scenes) | first
+                 | default('' if turn_off else scenes | first | default('')) }}
+          {% endif %}
+    - alias: Stop when there is nothing to cycle
+      if:
+      - condition: template
+        value_template: '{{ all_scenes | count == 0 or (lights | count == 0 if turn_off
+          else next_scene == '''') }}'
+      then:
+      - stop: No available scenes to cycle through, or the scenes don't list their
+          lights and none are picked
+        error: true
+    - choose:
+      - alias: Activate the next scene
+        conditions:
+        - condition: template
+          value_template: '{{ next_scene != '''' }}'
+        sequence:
+        - action: scene.turn_on
+          target:
+            entity_id: '{{ next_scene }}'
+      - alias: Activate the off scene
+        conditions:
+        - condition: template
+          value_template: '{{ off_scene != '''' }}'
+        sequence:
+        - action: scene.turn_on
+          target:
+            entity_id: '{{ off_scene }}'
+      - alias: Run the left off actions
+        conditions:
+        - condition: template
+          value_template: '{{ off_mode == ''action'' and slot == ''left'' }}'
+        sequence: !input left_off_action
+      - alias: Run the right off actions
+        conditions:
+        - condition: template
+          value_template: '{{ off_mode == ''action'' and slot == ''right'' }}'
+        sequence: !input right_off_action
+      default:
+      - alias: Turn off the lights
+        action: light.turn_off
+        target:
+          entity_id: '{{ lights }}'
   - alias: Left flip
     conditions:
     - condition: trigger
