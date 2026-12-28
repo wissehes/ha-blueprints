@@ -15,7 +15,8 @@ blueprint:
     **Cycle scenes:** a flip or short press activates the first scene when the lights
     are off, and the next scene when pressed again within the cycle window. After
     the last scene, or when pressed after the cycle window, the room turns off. Turning
-    off can be disabled, to always go to the next scene. The position and the window come from when each scene was last activated, also when
+    off can be disabled, to always go to the next scene. *Extra actions* run on every
+    press. The position and the window come from when each scene was last activated, also when
     that happened from a dashboard or another automation.
 
 
@@ -186,6 +187,17 @@ blueprint:
             value: false
           - field: left_off_mode
             value: action
+          selector:
+            action: {}
+        left_cycle_action:
+          name: Extra actions
+          description: Run on every press, just before the scene changes or the room
+            turns off. The variable `next_scene` holds the scene that is about to
+            be activated, and is empty when the room turns off.
+          default: []
+          visible:
+            field: left_function
+            value: cycle
           selector:
             action: {}
         left_flip:
@@ -369,6 +381,17 @@ blueprint:
             value: action
           selector:
             action: {}
+        right_cycle_action:
+          name: Extra actions
+          description: Run on every press, just before the scene changes or the room
+            turns off. The variable `next_scene` holds the scene that is about to
+            be activated, and is empty when the room turns off.
+          default: []
+          visible:
+            field: right_function
+            value: cycle
+          selector:
+            action: {}
         right_flip:
           name: Flip
           default: []
@@ -549,6 +572,18 @@ actions:
       - stop: No available scenes to cycle through, or the scenes don't list their
           lights and none are picked
         error: true
+    - alias: Run the extra actions
+      # A failing extra action should not keep the lights from responding
+      continue_on_error: true
+      choose:
+      - conditions:
+        - condition: template
+          value_template: '{{ slot == ''left'' }}'
+        sequence: !input left_cycle_action
+      - conditions:
+        - condition: template
+          value_template: '{{ slot == ''right'' }}'
+        sequence: !input right_cycle_action
     - choose:
       - alias: Activate the next scene
         conditions:
